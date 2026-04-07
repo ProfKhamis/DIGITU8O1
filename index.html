@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SOVEREIGN V27 | PASSIVE SENTRY</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #00d2ff; --accent: #9d50bb; --success: #00ff88; --danger: #ff4b2b; --glass: rgba(15, 20, 25, 0.98); }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { background: #0a0b10; color: #e0e0e0; font-family: 'Inter', sans-serif; margin: 0; padding: 10px; }
+        .container { width: 100%; max-width: 500px; margin: auto; display: flex; flex-direction: column; gap: 10px; }
+        .card { background: var(--glass); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 15px; }
+
+        /* Stats & Progress */
+        .stats-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; text-align: center; margin-bottom: 10px; }
+        .stat-box { background: rgba(255,255,255,0.03); padding: 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05); }
+        .stat-label { font-size: 0.5rem; color: #888; text-transform: uppercase; }
+        .stat-val { font-family: 'Orbitron'; font-size: 1rem; color: #fff; margin-top: 3px; }
+        .progress-bg { background: rgba(255,255,255,0.05); height: 6px; border-radius: 10px; overflow: hidden; margin: 10px 0; border: 1px solid rgba(255,255,255,0.1); }
+        #progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary), var(--accent)); transition: 0.5s; }
+
+        /* Digit Hero */
+        .digit-hero { text-align: center; padding: 15px; background: rgba(0,0,0,0.4); border-radius: 15px; border: 1px solid rgba(255,255,255,0.05); position: relative;}
+        #digit { font-family: 'Orbitron'; font-size: 5.5rem; color: var(--primary); line-height: 1; margin: 5px 0; }
+        #mode-indicator { font-size: 0.6rem; color: var(--accent); font-weight: bold; letter-spacing: 2px; }
+        
+        /* Status Badge */
+        #session-status { position: absolute; top: 10px; right: 10px; font-size: 0.5rem; padding: 3px 7px; border-radius: 4px; border: 1px solid #444; color: #888; }
+
+        /* Sniper Overlay */
+        #sniper-pop { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.8); background: var(--glass); border: 2px solid var(--primary); padding: 20px; border-radius: 20px; z-index: 9999; opacity: 0; pointer-events: none; transition: 0.2s; text-align: center; width: 80%; max-width: 280px; backdrop-filter: blur(10px); }
+        #sniper-pop.active { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+        /* Table */
+        .log-container { max-height: 180px; overflow-y: auto; background: rgba(0,0,0,0.2); border-radius: 12px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.65rem; }
+        th { padding: 10px; color: #555; text-transform: uppercase; border-bottom: 1px solid #222; }
+        td { padding: 10px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.02); }
+
+        /* Inputs & Buttons */
+        .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+        input { background: #161821; border: 1px solid #2a2e3f; color: #fff; padding: 10px; border-radius: 8px; font-size: 0.8rem; width: 100%; }
+        .btn-main { background: linear-gradient(45deg, var(--primary), var(--accent)); border: none; color: #fff; padding: 16px; border-radius: 12px; font-family: 'Orbitron'; font-weight: bold; width: 100%; margin-top: 15px; cursor: pointer; transition: 0.3s; }
+        .btn-stop { background: var(--danger) !important; box-shadow: 0 0 15px rgba(255, 75, 43, 0.2); }
+    </style>
+</head>
+<body>
+
+<div id="sniper-pop">
+    <div id="pop-title" style="font-family:'Orbitron'; font-size:1.1rem; color:var(--primary);">SNIPING...</div>
+    <div id="pop-body" style="font-size:0.8rem; margin:10px 0; color:#ccc;">--</div>
+    <div id="pop-res" style="font-size:1.2rem; font-weight:bold;"></div>
+</div>
+
+<div class="container">
+    <div class="card">
+        <div class="stats-row">
+            <div class="stat-box"><div class="stat-label">Net P/L</div><div id="stat-profit" class="stat-val">$0.00</div></div>
+            <div class="stat-box"><div class="stat-label">Win Rate</div><div id="stat-winrate" class="stat-val">0%</div></div>
+            <div class="stat-box"><div class="stat-label">Wallet</div><div id="stat-bal" class="stat-val">$0.00</div></div>
+        </div>
+        <div class="progress-bg"><div id="progress-fill"></div></div>
+    </div>
+
+    <div class="card digit-hero">
+        <div id="session-status">OFFLINE</div>
+        <div id="mode-indicator">SYSTEM IDLE</div>
+        <div id="digit">--</div>
+    </div>
+
+    <div class="card">
+        <div class="settings-grid">
+            <div class="input-group"><label style="font-size:0.5rem; color:#888;">TOKEN</label><input type="password" id="api-token"></div>
+            <div class="input-group"><label style="font-size:0.5rem; color:#888;">GOAL ($)</label><input type="number" id="goal" value="5.00"></div>
+            <div class="input-group"><label style="font-size:0.5rem; color:#888;">BASE STAKE</label><input type="number" id="base" value="2.00"></div>
+            <div class="input-group"><label style="font-size:0.5rem; color:#888;">RECOVERY X</label><input type="number" id="marty" value="4.5"></div>
+        </div>
+        <button id="start-btn" class="btn-main" onclick="handleBot()">INITIALIZE SESSION</button>
+    </div>
+
+    <div class="card log-container" style="padding:0;">
+        <table>
+            <thead><tr><th>#</th><th>MODE</th><th>EXIT</th><th>PROFIT</th></tr></thead>
+            <tbody id="logs"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    let ws, isRunning = false, isBusy = false, sessionActive = false;
+    let baseStake = 0, currentStake = 0, sessionProfit = 0, tradeCount = 0, wins = 0;
+    let nextContract = "DIGITUNDER", nextBarrier = 8;
+
+    function handleBot() {
+        if (!sessionActive) startSession();
+        else resetSession();
+    }
+
+    function startSession() {
+        const token = document.getElementById('api-token').value;
+        if (!token) return alert("API Token Required");
+
+        // Reset Internals
+        sessionProfit = 0; tradeCount = 0; wins = 0;
+        baseStake = parseFloat(document.getElementById('base').value);
+        currentStake = baseStake;
+        
+        sessionActive = true;
+        isRunning = true;
+        
+        document.getElementById('start-btn').innerText = "RESET & RESTART SESSION";
+        document.getElementById('start-btn').classList.add('btn-stop');
+        document.getElementById('session-status').innerText = "LIVE";
+        document.getElementById('session-status').style.color = "var(--success)";
+        document.getElementById('mode-indicator').innerText = "SCANNING: UNDER 8";
+
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+            connect(token);
+        }
+    }
+
+    function resetSession() {
+        // Stop Trading but keep Digit Stream
+        isRunning = false;
+        sessionActive = false;
+        
+        document.getElementById('start-btn').innerText = "INITIALIZE SESSION";
+        document.getElementById('start-btn').classList.remove('btn-stop');
+        document.getElementById('session-status').innerText = "OFFLINE";
+        document.getElementById('session-status').style.color = "#888";
+        document.getElementById('mode-indicator').innerText = "SENTRY MODE: SCANNING ONLY";
+        
+        // Wipe UI but keep table for review
+        document.getElementById('progress-fill').style.width = "0%";
+        document.getElementById('stat-profit').innerText = "$0.00";
+        document.getElementById('stat-winrate').innerText = "0%";
+    }
+
+    function connect(token) {
+        ws = new WebSocket(`wss://ws.binaryws.com/websockets/v3?app_id=126967`);
+        ws.onopen = () => ws.send(JSON.stringify({ "authorize": token }));
+        ws.onmessage = (e) => {
+            const res = JSON.parse(e.data);
+            if (res.msg_type === 'authorize') {
+                ws.send(JSON.stringify({ "balance": 1, "subscribe": 1 }));
+                ws.send(JSON.stringify({ "ticks": "1HZ10V", "subscribe": 1 }));
+            }
+            if (res.msg_type === 'balance') document.getElementById('stat-bal').innerText = `$${res.balance.balance.toFixed(2)}`;
+            
+            if (res.tick) {
+                const d = parseInt(res.tick.quote.toString().slice(-1));
+                document.getElementById('digit').innerText = d;
+                
+                // Only place trade if session is LIVE and NOT BUSY
+                if (sessionActive && isRunning && !isBusy) {
+                    if (nextContract === "DIGITUNDER" && (d === 8 || d === 9)) fireTrade(d);
+                    else if (nextContract === "DIGITOVER" && (d === 0 || d === 1)) fireTrade(d);
+                }
+            }
+            if (res.msg_type === 'proposal_open_contract' && res.proposal_open_contract.is_sold) handleResult(res.proposal_open_contract);
+        };
+    }
+
+    function fireTrade(trigger) {
+        isBusy = true;
+        document.getElementById('pop-title').innerText = "SNIPING...";
+        document.getElementById('pop-body').innerText = `MODE: ${nextContract} | TRIGGER: ${trigger}`;
+        document.getElementById('pop-res').innerText = "";
+        document.getElementById('sniper-pop').classList.add('active');
+
+        ws.send(JSON.stringify({
+            "buy": 1, "price": parseFloat(currentStake.toFixed(2)),
+            "parameters": {
+                "amount": parseFloat(currentStake.toFixed(2)), "basis": "stake",
+                "contract_type": nextContract, "currency": "USD",
+                "duration": 1, "duration_unit": "t", "symbol": "1HZ10V", "barrier": nextBarrier
+            }
+        }));
+        ws.send(JSON.stringify({"proposal_open_contract": 1, "subscribe": 1}));
+    }
+
+    function handleResult(c) {
+        const exit = c.exit_tick_display_value.toString().slice(-1);
+        const profit = parseFloat(c.profit);
+        sessionProfit += profit;
+        tradeCount++;
+        if (profit >= 0) wins++;
+
+        // Rotation
+        if (nextContract === "DIGITUNDER") {
+            nextContract = "DIGITOVER"; nextBarrier = 1;
+        } else {
+            nextContract = "DIGITUNDER"; nextBarrier = 8;
+        }
+        document.getElementById('mode-indicator').innerText = isRunning ? `SCANNING: ${nextContract === "DIGITUNDER" ? 'UNDER 8' : 'OVER 1'}` : "SENTRY MODE";
+
+        // Staking
+        if (profit < 0) currentStake *= parseFloat(document.getElementById('marty').value);
+        else currentStake = baseStake;
+
+        updateDashboard(exit, profit);
+        
+        // AUTO STOP LOGIC
+        const goal = parseFloat(document.getElementById('goal').value);
+        if (sessionProfit >= goal) {
+            isRunning = false; // Disarm the trigger
+            document.getElementById('mode-indicator').innerText = "GOAL REACHED - SENTRY ACTIVE";
+            document.getElementById('session-status').innerText = "COMPLETED";
+            document.getElementById('session-status').style.color = "var(--primary)";
+        }
+
+        setTimeout(() => { document.getElementById('sniper-pop').classList.remove('active'); isBusy = false; }, 1300);
+    }
+
+    function updateDashboard(exit, profit) {
+        const wr = ((wins / tradeCount) * 100).toFixed(0);
+        const goal = parseFloat(document.getElementById('goal').value);
+        const prog = Math.min((sessionProfit / goal) * 100, 100);
+
+        document.getElementById('stat-profit').innerText = `$${sessionProfit.toFixed(2)}`;
+        document.getElementById('stat-profit').style.color = sessionProfit >= 0 ? 'var(--success)' : 'var(--danger)';
+        document.getElementById('stat-winrate').innerText = `${wr}%`;
+        document.getElementById('progress-fill').style.width = `${prog > 0 ? prog : 0}%`;
+
+        const row = `<tr><td>${tradeCount}</td><td>${nextContract === "DIGITOVER" ? "U8" : "O1"}</td><td>${exit}</td><td style="color:${profit >= 0 ? 'var(--success)' : 'var(--danger)'}">$${profit.toFixed(2)}</td></tr>`;
+        document.getElementById('logs').insertAdjacentHTML('afterbegin', row);
+    }
+</script>
+</body>
+</html>
